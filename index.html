@@ -325,6 +325,30 @@
   .ner-summary-row:last-child{border-bottom:none;}
   .ner-summary-name{font-size:15px;font-weight:500;}
   .ner-summary-bets{font-size:15px;color:var(--flag);font-weight:600;}
+
+  /* STABLEFORD */
+  .sb-points-badge{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:20px;margin-left:8px;}
+  .sb-points-badge.pts-0{background:rgba(192,57,43,0.15);color:#c0392b;}
+  .sb-points-badge.pts-1{background:rgba(224,130,50,0.15);color:#e08232;}
+  .sb-points-badge.pts-2{background:rgba(255,255,255,0.08);color:var(--muted);}
+  .sb-points-badge.pts-3{background:rgba(74,144,217,0.15);color:#4a90d9;}
+  .sb-points-badge.pts-4{background:rgba(74,154,74,0.18);color:#4a9a4a;}
+  .sb-points-badge.pts-5{background:rgba(200,168,75,0.2);color:var(--flag);}
+  .sb-standing-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);}
+  .sb-standing-row:last-child{border-bottom:none;}
+  .sb-standing-rank{font-size:13px;color:var(--muted);min-width:20px;}
+  .sb-standing-name{font-size:14px;font-weight:500;flex:1;}
+  .sb-standing-pts{font-size:16px;font-weight:700;color:var(--flag);}
+  .sb-standing-pts-lbl{font-size:11px;color:var(--muted);margin-left:3px;font-weight:400;}
+  .sb-team-divider{font-size:10px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;padding:10px 0 4px;border-top:1px solid var(--border);margin-top:4px;}
+  .sb-hole-pts{font-size:28px;font-weight:700;text-align:center;margin-top:8px;}
+  .sb-hole-pts.pts-0{color:#c0392b;}
+  .sb-hole-pts.pts-1{color:#e08232;}
+  .sb-hole-pts.pts-2{color:var(--white);}
+  .sb-hole-pts.pts-3{color:#4a90d9;}
+  .sb-hole-pts.pts-4{color:#4a9a4a;}
+  .sb-hole-pts.pts-5{color:var(--flag);}
+
   .pills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px;}
   .pill{background:var(--rough);border:1px solid var(--border);border-radius:20px;padding:5px 14px;font-size:12px;color:var(--muted);}
 </style>
@@ -691,6 +715,60 @@
   <header><div class="logo">Pure<span>Play</span></div><div class="logo-sub">Round complete</div></header>
   <div class="body" style="padding-top:16px;">
     <div id="ner-content"></div>
+  </div>
+  <div class="bottom-nav">
+    <button class="nav-back" style="width:100%;" onclick="goTo('home')">← Back to home</button>
+  </div>
+</div>
+
+<!-- STABLEFORD SCORING -->
+<div id="s-stableford" class="screen">
+  <div class="scoring-header">
+    <button class="scoring-nav-btn" id="sb-back-btn" onclick="stablefordBack()">‹</button>
+    <div class="scoring-hole-info">
+      <div class="scoring-hole-label">HOLE</div>
+      <div class="scoring-hole-num" id="sb-hole-num">1</div>
+    </div>
+    <button class="scoring-nav-btn" style="visibility:hidden;">›</button>
+  </div>
+  <div class="scoring-stats-bar">
+    <div class="scoring-stat"><span id="sb-par">4</span><div class="scoring-stat-lbl">PAR</div></div>
+    <div class="scoring-stat"><span id="sb-yards">—</span><div class="scoring-stat-lbl">YARDS</div></div>
+    <div class="scoring-stat"><span id="sb-hcp">—</span><div class="scoring-stat-lbl">HANDICAP</div></div>
+    <div class="scoring-stat"><span id="sb-thru">1/9</span><div class="scoring-stat-lbl">THRU</div></div>
+  </div>
+  <div id="sb-players" style="flex:1;overflow-y:auto;"></div>
+  <div class="scoring-standing" id="sb-standing"></div>
+  <div class="scoring-bottom">
+    <button class="btn cta" onclick="submitStablefordHole()">Record hole →</button>
+  </div>
+</div>
+
+<!-- STABLEFORD HOLE RESULT -->
+<div id="s-stableford-result" class="screen">
+  <div class="scoring-header">
+    <div style="width:44px;"></div>
+    <div class="scoring-hole-info">
+      <div class="scoring-hole-label">RESULT</div>
+      <div class="scoring-hole-num" id="sbr-hole-num">1</div>
+    </div>
+    <div style="width:44px;"></div>
+  </div>
+  <div class="body" style="padding-top:8px;">
+    <div id="sbr-result-rows"></div>
+    <div class="section-lbl" style="margin-top:16px;">Standings</div>
+    <div id="sbr-standings" class="hr-standings"></div>
+  </div>
+  <div class="scoring-bottom">
+    <button class="btn cta" id="sbr-next-btn" onclick="stablefordNextHole()">Next hole →</button>
+  </div>
+</div>
+
+<!-- STABLEFORD END ROUND -->
+<div id="s-stableford-end" class="screen">
+  <header><div class="logo">Pure<span>Play</span></div><div class="logo-sub">Round complete</div></header>
+  <div class="body" style="padding-top:16px;">
+    <div id="sber-content"></div>
   </div>
   <div class="bottom-nav">
     <button class="nav-back" style="width:100%;" onclick="goTo('home')">← Back to home</button>
@@ -1340,6 +1418,7 @@ function startRound(){
     alert('Please select 2 players for Team 1 first.');return;
   }
   if(G.game==='nassau') { nassauStartRound(); return; }
+  if(G.game==='stableford') { stablefordStartRound(); return; }
 
   const holes=G.course.holes;
   const tee=G.tee;
@@ -2205,6 +2284,350 @@ function showNassauEnd(){
 
   document.getElementById('ner-content').innerHTML = html;
   goTo('nassau-end');
+}
+
+
+// ══════════════════════════════════════════════════════════════════
+// STABLEFORD GAME ENGINE
+// ══════════════════════════════════════════════════════════════════
+
+let SB = {
+  currentHole: 0,
+  scores: [],       // scores[playerIdx][holeIdx] = gross
+  strokeMatrix: [],
+  pendingScores: [],
+  points: [],       // points[playerIdx][holeIdx] = stableford points earned
+  totals: [],       // totals[playerIdx] = running total points
+};
+
+// Standard Stableford points table based on net score relative to par
+// netDiff = netScore - par
+function stablefordPoints(netDiff){
+  if(netDiff <= -3) return 5; // Albatross or better
+  if(netDiff === -2) return 4; // Eagle
+  if(netDiff === -1) return 3; // Birdie
+  if(netDiff === 0)  return 2; // Par
+  if(netDiff === 1)  return 1; // Bogey
+  return 0; // Double bogey or worse
+}
+
+function stablefordStartRound(){
+  const holes = G.course.holes;
+  const tee = G.tee;
+  const coursePar = holes.reduce((s,h)=>s+h.par,0);
+
+  SB.currentHole = 0;
+  SB.scores = G.players.map(()=>Array(holes.length).fill(null));
+  SB.points = G.players.map(()=>Array(holes.length).fill(null));
+  SB.totals = G.players.map(()=>0);
+  SB.pendingScores = G.players.map(()=>holes[0].par);
+
+  SB.strokeMatrix = G.players.map(p=>{
+    const ch = calcCourseHdcp(p.hdcp, tee, coursePar, holes.length);
+    return strokesPerHole(ch, holes);
+  });
+
+  renderStablefordScreen();
+  goTo('stableford');
+}
+
+// ── SCORING SCREEN ────────────────────────────────────────────────
+function renderStablefordScreen(){
+  const h = SB.currentHole;
+  const hole = G.course.holes[h];
+  const totalHoles = G.course.holes.length;
+
+  document.getElementById('sb-hole-num').textContent = h+1;
+  document.getElementById('sb-par').textContent = hole.par;
+  document.getElementById('sb-yards').textContent = Array.isArray(hole.yards)?hole.yards[0]:hole.yards||'—';
+  document.getElementById('sb-hcp').textContent = hole.hcp||'—';
+  document.getElementById('sb-thru').textContent = (h+1)+'/'+totalHoles;
+
+  document.getElementById('sb-back-btn').style.visibility = h===0?'hidden':'visible';
+
+  const playersEl = document.getElementById('sb-players');
+  playersEl.innerHTML = G.players.map((p,i)=>{
+    const strokes = SB.strokeMatrix[i][h];
+    const score = SB.pendingScores[i];
+    const rel = score - hole.par;
+    const relLabel = rel<=-2?'Eagle':rel===-1?'Birdie':rel===0?'Par':rel===1?'Bogey':rel===2?'Double':'+'+(rel);
+    const relCls = rel<=-2?'eagle':rel===-1?'birdie':rel===0?'par':rel===1?'bogey':'double';
+
+    // Live points preview based on current pending score
+    const netDiff = (score - strokes) - hole.par;
+    const pts = stablefordPoints(netDiff);
+
+    return `<div class="score-player-row">
+      <div class="score-player-top">
+        <div class="score-player-name">${p.name}</div>
+        ${strokes>0?`<div class="stroke-ball" title="Receives ${strokes} stroke${strokes>1?'s':''}"></div>`:`<div class="stroke-ball hidden"></div>`}
+        ${strokes>1?`<div class="stroke-ball" style="margin-left:-8px;"></div>`:''}
+      </div>
+      <div class="score-controls">
+        <button class="score-adj-btn" onclick="sbAdjust(${i},-1)">−</button>
+        <div class="score-display-wrap">
+          <div class="score-big" id="sbscore-${i}">${score}</div>
+          <div class="score-par-lbl">Par ${hole.par}</div>
+          <div class="score-rel-badge ${relCls}" id="sbscore-rel-${i}">${relLabel}</div>
+        </div>
+        <button class="score-adj-btn" onclick="sbAdjust(${i},1)">+</button>
+      </div>
+      <div class="sb-hole-pts pts-${pts}" id="sbpts-${i}">${pts} pt${pts!==1?'s':''}</div>
+    </div>`;
+  }).join('');
+
+  renderStablefordStanding();
+}
+
+function sbAdjust(playerIdx, dir){
+  const h = SB.currentHole;
+  const hole = G.course.holes[h];
+  SB.pendingScores[playerIdx] = Math.max(1, Math.min(hole.par+8, SB.pendingScores[playerIdx]+dir));
+  const score = SB.pendingScores[playerIdx];
+
+  document.getElementById('sbscore-'+playerIdx).textContent = score;
+  const rel = score - hole.par;
+  const relLabel = rel<=-2?'Eagle':rel===-1?'Birdie':rel===0?'Par':rel===1?'Bogey':rel===2?'Double':'+'+(rel);
+  const relCls = rel<=-2?'eagle':rel===-1?'birdie':rel===0?'par':rel===1?'bogey':'double';
+  const badge = document.getElementById('sbscore-rel-'+playerIdx);
+  badge.textContent = relLabel; badge.className = 'score-rel-badge '+relCls;
+
+  // Update live points preview
+  const strokes = SB.strokeMatrix[playerIdx][h];
+  const netDiff = (score - strokes) - hole.par;
+  const pts = stablefordPoints(netDiff);
+  const ptsEl = document.getElementById('sbpts-'+playerIdx);
+  ptsEl.textContent = pts + ' pt' + (pts!==1?'s':'');
+  ptsEl.className = 'sb-hole-pts pts-'+pts;
+}
+
+// ── TEAM HELPERS (2v2) ────────────────────────────────────────────
+function sbIsTeamMode(){
+  return G_RULES.fmt==='2v2' && G_RULES.team1.length===2 && G.players.length===4;
+}
+function sbTeams(){
+  const t1 = G_RULES.team1;
+  const t2 = G.players.map((_,i)=>i).filter(i=>!t1.includes(i));
+  return {t1, t2};
+}
+function sbTeamNames(){
+  const {t1,t2} = sbTeams();
+  return {
+    a: t1.map(i=>G.players[i].name).join(' & '),
+    b: t2.map(i=>G.players[i].name).join(' & ')
+  };
+}
+
+// ── STANDING (during round) ──────────────────────────────────────
+function renderStablefordStanding(){
+  const el = document.getElementById('sb-standing');
+  if(sbIsTeamMode()){
+    const {t1,t2} = sbTeams();
+    const names = sbTeamNames();
+    const t1pts = sbComputeTeamTotal(t1);
+    const t2pts = sbComputeTeamTotal(t2);
+    const sorted = [{name:names.a,pts:t1pts},{name:names.b,pts:t2pts}].sort((a,b)=>b.pts-a.pts);
+    el.innerHTML = sorted.map((r,idx)=>`
+      <div class="sb-standing-row">
+        <div class="sb-standing-rank">${idx+1}</div>
+        <div class="sb-standing-name">${r.name}</div>
+        <div class="sb-standing-pts">${r.pts}<span class="sb-standing-pts-lbl">pts</span></div>
+      </div>`).join('');
+  } else {
+    const sorted = G.players.map((p,i)=>({name:p.name, pts:SB.totals[i]}))
+      .sort((a,b)=>b.pts-a.pts);
+    el.innerHTML = sorted.map((r,idx)=>`
+      <div class="sb-standing-row">
+        <div class="sb-standing-rank">${idx+1}</div>
+        <div class="sb-standing-name">${r.name}</div>
+        <div class="sb-standing-pts">${r.pts}<span class="sb-standing-pts-lbl">pts</span></div>
+      </div>`).join('');
+  }
+}
+
+// Compute a team's running total across all holes played so far
+function sbComputeTeamTotal(teamIdxs){
+  let total = 0;
+  for(let h=0; h<=SB.currentHole; h++){
+    if(SB.points[teamIdxs[0]][h] === null) continue; // hole not yet played
+    const holePts = teamIdxs.map(i=>SB.points[i][h]);
+    if(G_RULES.sbteam==='sum') total += holePts.reduce((a,b)=>a+b,0);
+    else total += Math.max(...holePts);
+  }
+  return total;
+}
+
+// ── SUBMIT HOLE ───────────────────────────────────────────────────
+function submitStablefordHole(){
+  const h = SB.currentHole;
+  const hole = G.course.holes[h];
+
+  G.players.forEach((_,i)=>{
+    SB.scores[i][h] = SB.pendingScores[i];
+    const net = SB.scores[i][h] - SB.strokeMatrix[i][h];
+    const pts = stablefordPoints(net - hole.par);
+    SB.points[i][h] = pts;
+    SB.totals[i] += pts;
+  });
+
+  showStablefordResult(h);
+}
+
+function showStablefordResult(h){
+  const hole = G.course.holes[h];
+  document.getElementById('sbr-hole-num').textContent = h+1;
+
+  document.getElementById('sbr-result-rows').innerHTML = `
+    <div style="background:var(--rough);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-bottom:4px;">
+      ${G.players.map((p,i)=>{
+        const gross = SB.scores[i][h];
+        const strokes = SB.strokeMatrix[i][h];
+        const net = gross - strokes;
+        const pts = SB.points[i][h];
+        return `<div class="hr-player-row">
+          <div class="hr-name">${p.name}${strokes>0?` <span style="font-size:11px;color:var(--muted);">(${strokes} stroke)</span>`:''}</div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div class="hr-scores"><div class="hr-gross">${gross}</div><div class="hr-net">net ${net}</div></div>
+            <div class="sb-points-badge pts-${pts}">${pts} pt${pts!==1?'s':''}</div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+
+  // Standings
+  const el = document.getElementById('sbr-standings');
+  if(sbIsTeamMode()){
+    const {t1,t2} = sbTeams();
+    const names = sbTeamNames();
+    const t1pts = sbComputeTeamTotal(t1);
+    const t2pts = sbComputeTeamTotal(t2);
+    const sorted = [{name:names.a,pts:t1pts},{name:names.b,pts:t2pts}].sort((a,b)=>b.pts-a.pts);
+    el.innerHTML = sorted.map(r=>`
+      <div class="hr-standing-row">
+        <div class="hr-standing-name">${r.name}</div>
+        <div class="hr-standing-skins">${r.pts} pts</div>
+      </div>`).join('');
+  } else {
+    const sorted = G.players.map((p,i)=>({name:p.name,pts:SB.totals[i]})).sort((a,b)=>b.pts-a.pts);
+    el.innerHTML = sorted.map(r=>`
+      <div class="hr-standing-row">
+        <div class="hr-standing-name">${r.name}</div>
+        <div class="hr-standing-skins">${r.pts} pts</div>
+      </div>`).join('');
+  }
+
+  const isLast = h === G.course.holes.length-1;
+  document.getElementById('sbr-next-btn').textContent = isLast ? 'View results →' : 'Next hole →';
+
+  goTo('stableford-result');
+}
+
+function stablefordNextHole(){
+  const isLast = SB.currentHole === G.course.holes.length-1;
+  if(isLast){ showStablefordEnd(); return; }
+  SB.currentHole++;
+  SB.pendingScores = G.players.map(()=>G.course.holes[SB.currentHole].par);
+  renderStablefordScreen();
+  goTo('stableford');
+}
+
+function stablefordBack(){
+  if(SB.currentHole===0) return;
+  if(confirm('Go back and edit hole '+SB.currentHole+'?')){
+    const h = SB.currentHole-1;
+    G.players.forEach((_,i)=>{
+      if(SB.points[i][h] !== null){
+        SB.totals[i] -= SB.points[i][h];
+        SB.points[i][h] = null;
+        SB.scores[i][h] = null;
+      }
+    });
+    SB.currentHole--;
+    SB.pendingScores = G.players.map((_,i)=>SB.scores[i][SB.currentHole]||G.course.holes[SB.currentHole].par);
+    renderStablefordScreen();
+    goTo('stableford');
+  }
+}
+
+// ── END OF ROUND ──────────────────────────────────────────────────
+function showStablefordEnd(){
+  const holeCount = G.course.holes.length;
+  let html = '';
+
+  if(sbIsTeamMode()){
+    const {t1,t2} = sbTeams();
+    const names = sbTeamNames();
+    const t1pts = sbComputeTeamTotal(t1);
+    const t2pts = sbComputeTeamTotal(t2);
+    const winner = t1pts>t2pts?names.a:t2pts>t1pts?names.b:null;
+    const margin = Math.abs(t1pts-t2pts);
+
+    html += winner
+      ? `<div class="er-winner">
+          <div class="er-winner-label">Winner</div>
+          <div class="er-winner-name">${winner}</div>
+          <div class="er-winner-skins">${Math.max(t1pts,t2pts)} pts (+${margin})</div>
+        </div>`
+      : `<div class="er-winner" style="border-color:rgba(255,255,255,0.2);">
+          <div class="er-winner-label">Result</div>
+          <div class="er-winner-name">Tied</div>
+          <div class="er-winner-skins">${t1pts} pts each</div>
+        </div>`;
+
+    html += `<div class="sum-block"><div class="sum-lbl">Team scoring: ${G_RULES.sbteam==='sum'?'Team Score (sum)':'Best Ball'}</div></div>`;
+  } else {
+    const sorted = G.players.map((p,i)=>({name:p.name,pts:SB.totals[i]})).sort((a,b)=>b.pts-a.pts);
+    const winner = sorted[0];
+    const tied = sorted.filter(r=>r.pts===winner.pts);
+
+    html += `<div class="er-winner">
+      <div class="er-winner-label">${tied.length>1?'Tie':'Winner'}</div>
+      <div class="er-winner-name">${tied.map(r=>r.name).join(' & ')}</div>
+      <div class="er-winner-skins">${winner.pts} pts</div>
+    </div>`;
+  }
+
+  // Standings table
+  html += `<div class="section-lbl">Final standings</div>`;
+  if(sbIsTeamMode()){
+    const {t1,t2} = sbTeams();
+    const names = sbTeamNames();
+    const rows = [
+      {name:names.a, pts:sbComputeTeamTotal(t1)},
+      {name:names.b, pts:sbComputeTeamTotal(t2)}
+    ].sort((a,b)=>b.pts-a.pts);
+    html += `<div class="ner-summary">` + rows.map(r=>`
+      <div class="ner-summary-row"><div class="ner-summary-name">${r.name}</div><div class="ner-summary-bets">${r.pts} pts</div></div>
+    `).join('') + `</div>`;
+  } else {
+    const rows = G.players.map((p,i)=>({name:p.name,pts:SB.totals[i]})).sort((a,b)=>b.pts-a.pts);
+    html += `<div class="ner-summary">` + rows.map(r=>`
+      <div class="ner-summary-row"><div class="ner-summary-name">${r.name}</div><div class="ner-summary-bets">${r.pts} pts</div></div>
+    `).join('') + `</div>`;
+  }
+
+  // Hole-by-hole points scorecard
+  html += `<div class="section-lbl">Points by hole</div>
+  <div class="er-table" style="--cols:${holeCount};overflow-x:auto;">
+    <div class="er-table-head">
+      <div class="er-th">Player</div>
+      ${G.course.holes.map((_,i)=>`<div class="er-th">${i+1}</div>`).join('')}
+      <div class="er-th">Tot</div>
+    </div>
+    ${G.players.map((p,pi)=>`
+      <div class="er-table-row">
+        <div class="er-td">${p.name}</div>
+        ${G.course.holes.map((_,hi)=>{
+          const pts = SB.points[pi][hi];
+          const cls = pts>=3?'skin-won':pts===0?'skin-tie':'';
+          return `<div class="er-td ${cls}">${pts!==null?pts:'—'}</div>`;
+        }).join('')}
+        <div class="er-td" style="color:var(--flag);font-weight:600;">${SB.totals[pi]}</div>
+      </div>`).join('')}
+  </div>`;
+
+  document.getElementById('sber-content').innerHTML = html;
+  goTo('stableford-end');
 }
 
 </script>
