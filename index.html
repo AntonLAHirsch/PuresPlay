@@ -614,6 +614,14 @@
           <button class="rules-opt" id="rule-fmt-2v2" onclick="setRule('fmt','2v2',this)">2 v 2</button>
         </div>
       </div>
+      <!-- Stableford 2v2 only: team scoring method -->
+      <div class="rules-row" id="rule-sbteam-row" style="display:none;">
+        <div><div class="rules-label">Team scoring</div><div class="rules-sub">How team points are counted</div></div>
+        <div class="rules-opts">
+          <button class="rules-opt sel" id="rule-sbteam-best" onclick="setRule('sbteam','best',this)">Best Ball</button>
+          <button class="rules-opt" id="rule-sbteam-sum" onclick="setRule('sbteam','sum',this)">Team Score</button>
+        </div>
+      </div>
       <!-- Team assignment — shown only when 2v2 -->
       <div id="rule-teams-wrap" style="display:none;">
         <div style="font-size:11px;color:var(--muted);letter-spacing:1.2px;text-transform:uppercase;margin-bottom:10px;margin-top:4px;">Select Team 1</div>
@@ -1213,7 +1221,7 @@ function chkP(){
 }
 
 // ── SUMMARY ───────────────────────────────────────────────────────
-const G_RULES={hdcp:'full', tie:'void', fmt:'ffa', team1:[], autopress:'off'};
+const G_RULES={hdcp:'full', tie:'void', fmt:'ffa', team1:[], autopress:'off', sbteam:'best'};
 
 function setRule(type,val,el){
   const group=el.closest('.rules-row,.rules-block').querySelectorAll('.rules-opt[id^="rule-'+type+'"]');
@@ -1222,6 +1230,7 @@ function setRule(type,val,el){
   G_RULES[type]=val;
   if(type==='fmt'){
     document.getElementById('rule-teams-wrap').style.display=val==='2v2'?'block':'none';
+    document.getElementById('rule-sbteam-row').style.display=(val==='2v2'&&G.game==='stableford')?'flex':'none';
     if(val==='2v2') buildTeamPicker();
   }
 }
@@ -1271,6 +1280,7 @@ function buildSum(){
   // Format row only for 4 players
   document.getElementById('rule-format-row').style.display=G.players.length===4?'flex':'none';
   document.getElementById('rule-teams-wrap').style.display='none';
+  document.getElementById('rule-sbteam-row').style.display='none';
 }
 
 // ── HANDICAP ENGINE ───────────────────────────────────────────────
@@ -1779,9 +1789,10 @@ function matchStatusClass(status){
   return status > 0 ? 'up' : 'down';
 }
 
-// Holes remaining for a bet from current hole
-function betHolesLeft(bet){
-  return Math.max(0, bet.endHole - NR.currentHole);
+// Holes remaining for a bet AFTER a given hole is played
+// holeIdx = the hole just played (0-indexed)
+function betHolesLeft(bet, holeIdx){
+  return Math.max(0, bet.endHole - holeIdx);
 }
 
 // Check if a bet is active on this hole
@@ -1790,38 +1801,73 @@ function betActiveOnHole(bet, holeIdx){
 }
 
 // Trigger a press on a bet
-function triggerPress(source, betId){
+// ── PRESS ELIGIBILITY ────────────────────────────────────────────
+// One press per standard bet. Each press mirrors its parent bet's scope.
+//   Front press — 2 down on Front bet → runs through hole 9
+//   Full press  — 2 down on Total bet → runs through hole 18
+//   Back press  — 2 down on Back bet  → runs through hole 18
+// 9-hole: Front press only (no back/total split).
+// No pressing a press. One press per standard bet max.
+
+function getPressAvailable(){
   const h = NR.currentHole;
-  if(NR.pressedThisHole.has(betId !== undefined ? betId : 'manual')) return;
+  const holes = G.course.holes;
+  const totalHoles = holes.length;
+  const half = Math.floor(totalHoles / 2);
+  const isNineHole = totalHoles <= 9;
 
-  // Button state handled by renderNassauScreen rebuild
+  // Already pressed this hole
+  if(NR.pressedThisHole.has('manual')) return null;
 
-  // Find the most eligible bet to press (most negative = most down)
-  let targetBet;
-  if(betId !== undefined){
-    targetBet = NR.bets.find(b=>b.id===betId);
-  } else {
-    // Manual press — find active bet where current side is most down
-    const active = NR.bets.filter(b=>betActiveOnHole(b,h) && !NR.pressedThisHole.has(b.id));
-    if(!active.length) return;
-    targetBet = active.reduce((worst,b)=> b.status < worst.status ? b : worst, active[0]);
+  const frontBet = NR.bets.find(b=>b.type==='front');
+  const backBet  = NR.bets.find(b=>b.type==='back');
+  const totalBet = NR.bets.find(b=>b.type==='total');
+  const presses  = NR.bets.filter(b=>b.type==='press');
+
+  // One press per parent — track by which standard bet was pressed
+  const hasFrontPress = presses.some(b=>b.parentType==='front');
+  const hasBackPress  = presses.some(b=>b.parentType==='back');
+  const hasFullPress  = presses.some(b=>b.parentType==='total');
+
+  // ── Front press: active on front, front down 2+ ──────────────
+  if(h < half && !hasFrontPress && frontBet && !frontBet.settled && frontBet.status <= -2){
+    const label = isNineHole ? 'Press (H'+(h+1)+')' : 'Front Press (H'+(h+1)+')';
+    return { label, parentType:'front', startHole:h, endHole:half-1 };
   }
-  if(!targetBet) return;
+
+  // ── 9-hole stops here ─────────────────────────────────────────
+  if(isNineHole) return null;
+
+  // ── Full press: total down 2+, any hole ──────────────────────
+  if(!hasFullPress && totalBet && !totalBet.settled && totalBet.status <= -2){
+    return { label:'Full Press (H'+(h+1)+')', parentType:'total', startHole:h, endHole:totalHoles-1 };
+  }
+
+  // ── Back press: active on back, back down 2+ ─────────────────
+  if(h >= half && !hasBackPress && backBet && !backBet.settled && backBet.status <= -2){
+    return { label:'Back Press (H'+(h+1)+')', parentType:'back', startHole:h, endHole:totalHoles-1 };
+  }
+
+  return null;
+}
+
+function triggerPress(){
+  const available = getPressAvailable();
+  if(!available) return;
 
   const newPress = {
     id: NR.bets.length,
     type: 'press',
-    label: 'Press ' + (NR.bets.filter(b=>b.type==='press').length+1) + ' (H' + (h+1) + ')',
-    startHole: h,
-    endHole: targetBet.endHole,
+    parentType: available.parentType,  // 'front' | 'total' | 'back'
+    label: available.label,
+    startHole: available.startHole,
+    endHole: available.endHole,
     status: 0,
     settled: false,
     winner: null,
     score: ''
   };
   NR.bets.push(newPress);
-  NR.pressedThisHole.add(targetBet.id);
-  // Also mark 'manual' so any subsequent manual call is blocked this hole
   NR.pressedThisHole.add('manual');
   renderNassauScreen();
 }
@@ -1841,13 +1887,9 @@ function renderNassauScreen(){
   document.getElementById('nsc-bets').textContent = activeBets.length;
 
   // Auto-press check — fire before rendering if rule is on
-  if(G_RULES.autopress==='on'){
-    activeBets.forEach(b=>{
-      if(!NR.pressedThisHole.has(b.id) && Math.abs(b.status)>=2){
-        // Check if the losing side hasn't already pressed this bet
-        triggerPress('auto', b.id);
-      }
-    });
+  if(G_RULES.autopress==='on' && !NR.pressedThisHole.has('manual')){
+    const avail = getPressAvailable();
+    if(avail) triggerPress();
   }
 
   // Press banner
@@ -1863,7 +1905,7 @@ function renderNassauScreen(){
   // Bets strip
   const strip = document.getElementById('nsc-bets-strip');
   strip.innerHTML = NR.bets.filter(b=>betActiveOnHole(b,h)).map(b=>{
-    const hl = betHolesLeft(b);
+    const hl = Math.max(0, b.endHole - h + 1); // holes remaining including current
     const statusStr = matchStatusStr(b.status, hl, b);
     const cls = matchStatusClass(b.status);
     const dormie = !b.settled && Math.abs(b.status) >= hl && hl > 0 && b.status !== 0;
@@ -1878,14 +1920,28 @@ function renderNassauScreen(){
   // Manual press button — show if any active bet is 2+ down and auto-press is off
   // Rebuild press button fresh each render — resets disabled/text state
   const pressWrap = document.getElementById('nsc-press-btn-wrap');
-  // canPress: any active bet is 2+ down AND manual hasn't been used this hole
-  const manualUsedThisHole = NR.pressedThisHole.has('manual');
-  const eligible = activeBets.some(b => Math.abs(b.status) >= 2);
-  const canPress = eligible && !manualUsedThisHole;
-  if(canPress){
-    pressWrap.innerHTML = `<button class="btn" id="nsc-press-btn" onclick="triggerPress('manual')" style="margin-bottom:0;border-color:rgba(200,168,75,0.4);color:var(--flag);">Press →</button>`;
-  } else if(manualUsedThisHole){
-    pressWrap.innerHTML = `<button class="btn" disabled style="margin-bottom:0;opacity:0.4;border-color:rgba(200,168,75,0.4);color:var(--flag);">Pressed ✓</button>`;
+  // Press button — driven entirely by getPressAvailable()
+  const pressAvail = getPressAvailable();
+  const pressedAlready = NR.pressedThisHole.has('manual');
+  if(pressAvail){
+    // Friendly button label — just the press type, no hole number
+    const parentLabels = { front:'Front', total:'Full', back:'Back' };
+    const btnLabel = (parentLabels[pressAvail.parentType]||'') + ' Press';
+    const parentBetLabel = pressAvail.parentType==='front'?'Front 9':pressAvail.parentType==='total'?'Total 18':'Back 9';
+    pressWrap.innerHTML = `
+      <div style="font-size:11px;color:var(--flag);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;text-align:center;opacity:0.8;">
+        ${parentBetLabel} down 2 — press available
+      </div>
+      <button class="btn" id="nsc-press-btn" onclick="triggerPress()"
+        style="margin-bottom:0;background:rgba(200,168,75,0.12);border:1.5px solid var(--flag);color:var(--flag);font-weight:600;font-size:16px;">
+        ${btnLabel} →
+      </button>`;
+  } else if(pressedAlready){
+    pressWrap.innerHTML = `
+      <button class="btn" disabled
+        style="margin-bottom:0;opacity:0.4;border-color:rgba(200,168,75,0.4);color:var(--flag);">
+        Pressed ✓
+      </button>`;
   } else {
     pressWrap.innerHTML = '';
   }
@@ -1949,8 +2005,8 @@ function nassauSubmitHole(){
     else if(bNet < aNet) b.status--; // B wins hole
     // halved — no change to status
 
-    // Check if bet is now settled
-    const holesLeft = betHolesLeft(b);
+    // Check if bet is now settled — holesLeft AFTER this hole
+    const holesLeft = betHolesLeft(b, h);
     if(holesLeft === 0 || Math.abs(b.status) > holesLeft){
       settleBet(b, holesLeft);
     }
@@ -2007,7 +2063,7 @@ function showNassauResult(h, aNet, bNet){
   const holesLeft = G.course.holes.length - (h+1);
   const betsHtml = NR.bets.map(b=>{
     if(b.startHole > h) return ''; // press not yet started
-    const hl = Math.max(0, b.endHole - h);
+    const hl = betHolesLeft(b, h); // holes remaining after hole h is played
     const statusStr = matchStatusStr(b.status, hl, b);
     const cls = matchStatusClass(b.status);
     const dormie = !b.settled && b.status!==0 && Math.abs(b.status) >= hl && hl>0;
@@ -2061,8 +2117,8 @@ function nassauBack(){
         b.settled = false; b.winner = null; b.score = '';
       });
     }
-    // Remove any presses that started on this hole
-    NR.bets = NR.bets.filter(pb=>!(pb.type==='press' && pb.startHole===h));
+    // Remove any presses that started on current hole being undone
+    NR.bets = NR.bets.filter(b=>!(b.type==='press' && b.startHole===NR.currentHole-1));
     NR.currentHole--;
     NR.pendingScores = G.players.map((_,i)=>NR.scores[i][NR.currentHole]||G.course.holes[NR.currentHole].par);
     NR.pressedThisHole = new Set();
