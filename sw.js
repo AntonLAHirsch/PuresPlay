@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pureplay-v2';
+const CACHE_NAME = 'pureplay-v3';
 const ASSETS = [
   '/PurePlay/',
   '/PurePlay/index.html',

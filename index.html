@@ -399,7 +399,7 @@
     </div>
     <div class="game-card" onclick="selGame('stableford',this)">
       <div class="card-top"><div class="card-name">Stableford</div><div class="card-badge">Any group</div><div class="card-check"><svg class="chk-icon" width="11" height="9" viewBox="0 0 11 9" fill="none"><path d="M1 4L4 7.5L10 1" stroke="#1a2e1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
-      <div class="card-desc">Points per hole based on score vs par. One blowup hole won't ruin your round.</div>
+      <div class="card-desc">Points per hole based on score vs par. Highest total wins.</div>
     </div>
     <div id="fmt-wrap" style="display:none;">
       <div class="section-lbl">Match format</div>
@@ -1352,12 +1352,14 @@ function buildSum(){
     return `<div class="sum-player"><div class="sum-av">${ini}</div><div class="sum-name">${p.name}</div><div class="sum-hdcp">HCP ${p.hdcp.toFixed(1)}</div></div>`;
   }).join('');
   // Show/hide rules based on game type
-  const isNassau = G.game==='nassau';
-  document.getElementById('rule-tie-row').style.display = isNassau?'none':'flex';
-  document.getElementById('rule-press-row').style.display = isNassau?'flex':'none';
+  // Tie rule (void/push) — SKINS ONLY
+  document.getElementById('rule-tie-row').style.display = G.game==='skins'?'flex':'none';
+  // Auto-press — NASSAU ONLY
+  document.getElementById('rule-press-row').style.display = G.game==='nassau'?'flex':'none';
   // Format row only for 4 players
   document.getElementById('rule-format-row').style.display=G.players.length===4?'flex':'none';
   document.getElementById('rule-teams-wrap').style.display='none';
+  // Stableford team scoring row — hidden until 2v2 chosen for stableford
   document.getElementById('rule-sbteam-row').style.display='none';
 }
 
